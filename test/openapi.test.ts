@@ -190,10 +190,14 @@ describe('OpenAPI contract', () => {
     expect(init.text).toContain('"supportedSubmitMethods": []');
   });
   it('disables documentation by default and always in production', () => {
+    vi.stubEnv('STAGE', 'dev');
+    vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SWAGGER_ENABLED', '');
     expect(configuration().swagger.enabled).toBe(false);
     vi.stubEnv('SWAGGER_ENABLED', 'true');
-    vi.stubEnv('NODE_ENV', 'production');
+    expect(configuration().swagger.enabled).toBe(true);
+    vi.stubEnv('STAGE', 'prod');
+    vi.stubEnv('NODE_ENV', 'development');
     expect(configuration().swagger.enabled).toBe(false);
     vi.unstubAllEnvs();
   });

@@ -95,7 +95,7 @@ productos, clientes, pedidos, salud y seed, con sus contratos actuales y roles.
    descripción y en la extensión `x-roles` del documento.
 
 Swagger está apagado por defecto y **siempre deshabilitado con
-`NODE_ENV=production`**, incluso si `SWAGGER_ENABLED=true`. Esta política incluye
+`STAGE=prod`**, incluso si `SWAGGER_ENABLED=true`. Esta política incluye
 UI, JSON y recursos de Swagger. No cambia el acceso a los endpoints del negocio.
 La interfaz no conserva autorización y no permite ejecutar solicitudes; esto
 incluye el seed destructivo. El JSON puede importarse en clientes HTTP.
