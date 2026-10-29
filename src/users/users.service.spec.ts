@@ -27,7 +27,12 @@ const user: User = {
 
 describe('User PIN creation', () => {
   const database = {
-    user: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+    user: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
   };
   const pins = new PosPinService(
     new ConfigService({
@@ -44,6 +49,7 @@ describe('User PIN creation', () => {
     database.user.findFirst.mockReset().mockResolvedValue(null);
     database.user.findUnique.mockReset().mockResolvedValue(null);
     database.user.create.mockReset().mockResolvedValue(user);
+    database.user.update.mockReset().mockResolvedValue(user);
     module = await Test.createTestingModule({
       providers: [
         {
@@ -171,6 +177,104 @@ describe('User PIN creation', () => {
       );
     },
   );
+
+  it('preserves the PIN when omitted', async () => {
+    const encrypt = vi.spyOn(pins, 'encrypt');
+    await service.update(user.id, { firstName: 'Ana Maria' }, user.storeId);
+    expect(database.user.findFirst).not.toHaveBeenCalled();
+    expect(encrypt).not.toHaveBeenCalled();
+    expect(database.user.update.mock.calls[0][0].data).not.toHaveProperty(
+      'posPinLookup',
+    );
+    expect(database.user.update.mock.calls[0][0].data).not.toHaveProperty(
+      'posPinEncrypted',
+    );
+  });
+
+  it.each([null, 'different'])(
+    'assigns a PIN with previous lookup %s',
+    async (posPinLookup) => {
+      database.user.findFirst.mockResolvedValue({
+        posPinLookup,
+        posPinEncrypted: null,
+      });
+      const result = await service.update(
+        user.id,
+        { posPin: '083027' },
+        user.storeId,
+      );
+      expect(database.user.findFirst).toHaveBeenCalledWith({
+        where: { id: user.id, storeId: user.storeId },
+        select: { posPinLookup: true, posPinEncrypted: true },
+      });
+      const { data, where } = database.user.update.mock.calls[0][0];
+      expect(where).toEqual({ id: user.id, storeId: user.storeId });
+      expect(pins.decrypt(data.posPinEncrypted, user.storeId)).toBe('083027');
+      expect(data.posPinLookup).toBe(pins.lookup('083027', user.storeId));
+      expect(data).not.toHaveProperty('posPin');
+      expect(result).not.toHaveProperty('posPinEncrypted');
+      expect(result).not.toHaveProperty('posPinLookup');
+    },
+  );
+
+  it('reuses ciphertext for the same PIN and writes the matching pair', async () => {
+    const posPinEncrypted = pins.encrypt('083027', user.storeId);
+    const posPinLookup = pins.lookup('083027', user.storeId);
+    database.user.findFirst.mockResolvedValue({
+      posPinEncrypted,
+      posPinLookup,
+    });
+    const encrypt = vi.spyOn(pins, 'encrypt');
+    await service.update(user.id, { posPin: '083027' }, user.storeId);
+    expect(encrypt).not.toHaveBeenCalled();
+    expect(database.user.update.mock.calls[0][0].data).toMatchObject({
+      posPinEncrypted,
+      posPinLookup,
+    });
+  });
+
+  it('rejects missing users within the authenticated store', async () => {
+    await expect(
+      service.update(user.id, { posPin: '083027' }, 'other-store'),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(database.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid PINs before writing', async () => {
+    await expect(
+      service.update(user.id, { posPin: '123456' }, user.storeId),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(database.user.update).not.toHaveBeenCalled();
+  });
+
+  it('maps duplicate PINs to a safe conflict response', async () => {
+    database.user.findFirst.mockResolvedValue(user);
+    database.user.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('sensitive write arguments', {
+        code: 'P2002',
+        clientVersion: '7.10.0',
+        meta: { target: ['store_id', 'pos_pin_lookup'] },
+      }),
+    );
+    await expect(
+      service.update(user.id, { posPin: '083027' }, user.storeId),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: 'Este PIN ya está en uso. Genera uno nuevo.',
+    });
+  });
+
+  it('does not expose unexpected write errors', async () => {
+    database.user.update.mockRejectedValue(
+      new Error('sensitive write arguments'),
+    );
+    await expect(
+      service.update(user.id, { firstName: 'Ana' }, user.storeId),
+    ).rejects.toMatchObject({
+      status: 500,
+      message: 'No se pudo actualizar el usuario.',
+    });
+  });
 
   it('excludes PIN storage fields while preserving the authentication response', () => {
     const result = UserMapper.withoutPosPin({

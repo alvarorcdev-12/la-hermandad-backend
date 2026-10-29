@@ -19,8 +19,8 @@ revisar el código y deben tenerse en cuenta al consumir la API:
   aplica fechas. Cancelar siempre repone inventario controlado aunque se envíe
   `restock=false`. `PATCH /orders/:id` acepta `items` pero lo ignora. Los pagos no
   tienen deduplicación durable por clave de solicitud.
-- **Usuarios:** actualizar personal acepta `password` y `posPin` pero no los
-  guarda; actualizar perfil tampoco usa `role`. Generar un PIN no lo reserva.
+- **Usuarios:** actualizar personal acepta `password` pero no lo guarda.
+  `posPin` se actualiza si se envía y conserva su cifrado si coincide; actualizar perfil tampoco usa `role`. Generar un PIN no lo reserva.
   Crear personal sin `email` puede hacer una búsqueda sin filtro de correo;
   el servicio distingue `null` de `undefined` en ese caso. Login por contraseña
   y cambio de contraseña pueden fallar con 500 si la cuenta no tiene contraseña.

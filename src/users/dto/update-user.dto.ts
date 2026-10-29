@@ -1,9 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Role } from '../../generated/prisma/enums.js';
-import { PartialType } from '@nestjs/mapped-types';
+import { Matches, ValidateIf } from 'class-validator';
+import {
+  POS_PIN_MESSAGE,
+  POS_PIN_PATTERN,
+} from '../pos-pin/pos-pin.validation.js';
+import { OmitType, PartialType } from '@nestjs/mapped-types';
 import { CreateUserDto } from './create-user.dto.js';
 
-export class UpdateUserDto extends PartialType(CreateUserDto) {
+export class UpdateUserDto extends PartialType(
+  OmitType(CreateUserDto, ['posPin'] as const),
+) {
   @ApiPropertyOptional({
     nullable: true,
     description: 'Nombres.',
@@ -51,10 +58,12 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
   })
   declare role?: Role;
 
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @Matches(POS_PIN_PATTERN, { message: POS_PIN_MESSAGE })
   @ApiPropertyOptional({
-    nullable: true,
+    nullable: false,
     description:
-      'PIN POS de seis dígitos; no se admiten patrones triviales. Obligatorio al crear un CASHIER.',
+      'PIN POS de seis dígitos sin patrones triviales. Si se omite, se conserva; si coincide, se reutiliza el cifrado. No admite null.',
     writeOnly: true,
     format: 'password',
     pattern: '^(?!([0-9])\\1{5}$)(?!123456$|654321$|000111$)[0-9]{6}$',
@@ -62,5 +71,5 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
     maxLength: 6,
     type: String,
   })
-  declare posPin?: string;
+  posPin?: string;
 }

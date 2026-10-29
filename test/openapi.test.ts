@@ -62,6 +62,17 @@ const property = (name: string, field: string) =>
   schema(name).properties?.[field] as SchemaObject;
 
 describe('OpenAPI contract', () => {
+  it('documents optional non-null update PINs as write-only', () => {
+    expect(property('UpdateUserDto', 'posPin')).toMatchObject({
+      type: 'string',
+      nullable: false,
+      writeOnly: true,
+      minLength: 6,
+      maxLength: 6,
+    });
+    expect(schema('UpdateUserDto').required ?? []).not.toContain('posPin');
+  });
+
   it('documents all 43 operations with unique identifiers and the real prefix', () => {
     expect(operations()).toHaveLength(43);
     expect(

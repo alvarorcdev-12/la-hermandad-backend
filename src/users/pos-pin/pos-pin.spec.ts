@@ -5,6 +5,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PosPinService } from './pos-pin.service.js';
 import { POS_PIN_PATTERN } from './pos-pin.validation.js';
+import { UpdateUserDto } from '../dto/update-user.dto.js';
 import { CreateUserDto } from '../dto/create-user.dto.js';
 
 vi.mock('node:crypto', async (importOriginal) => {
@@ -111,6 +112,22 @@ describe('POS PIN', () => {
         ...(role === 'CASHIER' ? { posPin: '083027' } : {}),
       });
       expect(await validate(dto)).toEqual([]);
+    },
+  );
+});
+
+describe('Update PIN validation', () => {
+  it.each([null, 583027, '', '12345', '123456', 'abcdef'])(
+    'rejects invalid supplied PIN %s',
+    async (posPin) => {
+      const errors = await validate(plainToInstance(UpdateUserDto, { posPin }));
+      expect(errors.some((error) => error.property === 'posPin')).toBe(true);
+    },
+  );
+  it.each([{}, { role: 'CASHIER' }, { posPin: '083027' }])(
+    'accepts an omitted or valid PIN (%s)',
+    async (input) => {
+      expect(await validate(plainToInstance(UpdateUserDto, input))).toEqual([]);
     },
   );
 });

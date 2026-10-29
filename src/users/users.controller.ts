@@ -224,7 +224,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Actualizar usuarios',
     description:
-      'Actualiza nombres, correo, teléfono y rol. password y posPin se aceptan y validan pero se ignoran; esta operación no cambia esas credenciales. Autenticación Bearer JWT. Roles: OWNER.',
+      'Actualiza nombres, correo, teléfono, rol y PIN POS de un usuario de la misma tienda. Si posPin se omite, se conserva; si coincide, se reutiliza el cifrado. Un PIN duplicado en la tienda devuelve 409. password se acepta pero se ignora. Autenticación Bearer JWT. Roles: OWNER.',
     operationId: 'users_update',
   })
   @ApiParam({

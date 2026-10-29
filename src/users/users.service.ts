@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -120,30 +121,42 @@ export class UsersService {
 
       return UserMapper.toStaffUserEntity(user);
     } catch (error: unknown) {
+      this.handleUserWriteError(error, 'No se pudo crear el usuario.');
+    }
+  }
+
+  private handleUserWriteError(error: unknown, message: string): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const target: unknown = error.meta?.target;
       if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
+        (Array.isArray(target) &&
+          target.some(
+            (field: unknown) =>
+              field === 'pos_pin_lookup' || field === 'posPinLookup',
+          )) ||
+        target === 'users_store_id_pos_pin_lookup_key'
       ) {
-        const target: unknown = error.meta?.target;
-        if (
-          (Array.isArray(target) &&
-            target.some(
-              (field: unknown) =>
-                field === 'pos_pin_lookup' || field === 'posPinLookup',
-            )) ||
-          target === 'users_store_id_pos_pin_lookup_key'
-        ) {
-          throw new ConflictException(
-            'Este PIN ya está en uso. Genera uno nuevo.',
-          );
-        }
         throw new ConflictException(
-          'Ya existe un usuario con esos datos únicos.',
+          'Este PIN ya está en uso. Genera uno nuevo.',
         );
       }
-      // Prisma errors can include write arguments; never log PIN storage fields.
-      throw new InternalServerErrorException('No se pudo crear el usuario.');
+      throw new ConflictException(
+        'Ya existe un usuario con esos datos únicos.',
+      );
     }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      throw new NotFoundException(
+        'Operación fallida: El registro requerido no fue encontrado.',
+      );
+    }
+    // Prisma errors can include write arguments; never log PIN storage fields.
+    throw new InternalServerErrorException(message);
   }
 
   async findAll(paginationDto: PaginationDto, storeId: string) {
@@ -228,6 +241,35 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, storeId: string) {
+    const { posPin } = updateUserDto;
+    const pinFields: Pick<
+      Prisma.UserUpdateInput,
+      'posPinEncrypted' | 'posPinLookup'
+    > = {};
+
+    if (posPin !== undefined) {
+      if (typeof posPin !== 'string' || !POS_PIN_PATTERN.test(posPin)) {
+        throw new BadRequestException(POS_PIN_MESSAGE);
+      }
+      const currentUser = await this.prismaService.user.findFirst({
+        where: { id, storeId },
+        select: { posPinLookup: true, posPinEncrypted: true },
+      });
+      if (!currentUser) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
+
+      const lookup = this.posPinService.lookup(posPin, storeId);
+      // Write the pair together even when reusing ciphertext, so concurrent
+      // updates cannot leave the requested PIN and its lookup out of sync.
+      pinFields.posPinLookup = lookup;
+      pinFields.posPinEncrypted =
+        currentUser.posPinLookup === lookup &&
+        currentUser.posPinEncrypted !== null
+          ? currentUser.posPinEncrypted
+          : this.posPinService.encrypt(posPin, storeId);
+    }
+
     try {
       const updateUser = await this.prismaService.user.update({
         where: {
@@ -240,12 +282,13 @@ export class UsersService {
           email: updateUserDto.email,
           phone: updateUserDto.phone,
           role: updateUserDto.role,
+          ...pinFields,
         },
       });
 
       return UserMapper.toStaffUserEntity(updateUser);
-    } catch (error) {
-      DBExceptionHelper.handle(error);
+    } catch (error: unknown) {
+      this.handleUserWriteError(error, 'No se pudo actualizar el usuario.');
     }
   }
 
