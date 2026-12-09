@@ -46,6 +46,80 @@ import type { User } from '../generated/prisma/client.js';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  // PROFILE
+  @Auth()
+  @ApiOperation({
+    summary: 'Consultar mi perfil',
+    description:
+      'Consulta el perfil propio. Limitación actual: GET /users/:id está registrado antes y captura /users/me, por lo que devuelve 400 para OWNER/MANAGER y 403 para CASHIER. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
+    operationId: 'users_getMyDataUser',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Operación completada.',
+    type: StaffUser,
+  })
+  @ApiErrors({
+    400: 'La ruta dinámica previa interpreta me como UUID inválido.',
+    403: 'La ruta dinámica previa requiere OWNER o MANAGER.',
+  })
+  @Get('me')
+  getMyDataUser(@GetUser() user: User) {
+    return this.usersService.getMyDataUser(user);
+  }
+
+  @Auth()
+  @ApiOperation({
+    summary: 'Actualizar mi perfil',
+    description:
+      'Actualiza nombres, correo y teléfono propios; ignora role, password y posPin. Limitación actual: PATCH /users/:id captura /users/me y devuelve 400 para OWNER y 403 para MANAGER/CASHIER antes de ejecutar este método. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
+    operationId: 'users_updateMyData',
+  })
+  @ApiConsumes('application/json')
+  @ApiBody({ type: UpdateUserDto, required: true })
+  @ApiErrors({
+    '400':
+      'Parámetros o cuerpo inválidos, propiedades no permitidas o regla de negocio incumplida.',
+    '404': 'Registro requerido no encontrado durante la escritura.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Operación completada.',
+    type: UserResponse,
+  })
+  @ApiErrors({ 403: 'La ruta dinámica previa requiere OWNER.' })
+  @Patch('me')
+  updateMyData(@Body() updateUserDto: UpdateUserDto, @GetUser() user: User) {
+    return this.usersService.updateProfile(updateUserDto, user);
+  }
+
+  @Auth()
+  @ApiOperation({
+    summary: 'Cambiar mi contraseña',
+    description:
+      'Comprueba la contraseña actual y exige una nueva distinta con al menos seis caracteres. Devuelve el usuario sin credenciales. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
+    operationId: 'users_changePassword',
+  })
+  @ApiConsumes('application/json')
+  @ApiBody({ type: ChangePasswordDto, required: true })
+  @ApiErrors({
+    '400':
+      'Parámetros o cuerpo inválidos, propiedades no permitidas o regla de negocio incumplida.',
+    '404': 'Registro requerido no encontrado durante la escritura.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Operación completada.',
+    type: StaffUser,
+  })
+  @Patch('me/password')
+  changePassword(
+    @Body() changePasswordDto: ChangePasswordDto,
+    @GetUser() user: User,
+  ) {
+    return this.usersService.changePassword(changePasswordDto, user);
+  }
+
   @Auth()
   @ApiOperation({
     summary: 'Consultar mi PIN POS',
@@ -313,79 +387,5 @@ export class UsersController {
     @GetUser('storeId') storeId: string,
   ) {
     return this.usersService.remove(id, storeId);
-  }
-
-  // PROFILE
-  @Auth()
-  @ApiOperation({
-    summary: 'Consultar mi perfil',
-    description:
-      'Consulta el perfil propio. Limitación actual: GET /users/:id está registrado antes y captura /users/me, por lo que devuelve 400 para OWNER/MANAGER y 403 para CASHIER. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
-    operationId: 'users_getMyDataUser',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Operación completada.',
-    type: StaffUser,
-  })
-  @ApiErrors({
-    400: 'La ruta dinámica previa interpreta me como UUID inválido.',
-    403: 'La ruta dinámica previa requiere OWNER o MANAGER.',
-  })
-  @Get('me')
-  getMyDataUser(@GetUser() user: User) {
-    return this.usersService.getMyDataUser(user);
-  }
-
-  @Auth()
-  @ApiOperation({
-    summary: 'Actualizar mi perfil',
-    description:
-      'Actualiza nombres, correo y teléfono propios; ignora role, password y posPin. Limitación actual: PATCH /users/:id captura /users/me y devuelve 400 para OWNER y 403 para MANAGER/CASHIER antes de ejecutar este método. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
-    operationId: 'users_updateMyData',
-  })
-  @ApiConsumes('application/json')
-  @ApiBody({ type: UpdateUserDto, required: true })
-  @ApiErrors({
-    '400':
-      'Parámetros o cuerpo inválidos, propiedades no permitidas o regla de negocio incumplida.',
-    '404': 'Registro requerido no encontrado durante la escritura.',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Operación completada.',
-    type: UserResponse,
-  })
-  @ApiErrors({ 403: 'La ruta dinámica previa requiere OWNER.' })
-  @Patch('me')
-  updateMyData(@Body() updateUserDto: UpdateUserDto, @GetUser() user: User) {
-    return this.usersService.updateProfile(updateUserDto, user);
-  }
-
-  @Auth()
-  @ApiOperation({
-    summary: 'Cambiar mi contraseña',
-    description:
-      'Comprueba la contraseña actual y exige una nueva distinta con al menos seis caracteres. Devuelve el usuario sin credenciales. Autenticación Bearer JWT. Roles: OWNER, MANAGER, CASHIER.',
-    operationId: 'users_changePassword',
-  })
-  @ApiConsumes('application/json')
-  @ApiBody({ type: ChangePasswordDto, required: true })
-  @ApiErrors({
-    '400':
-      'Parámetros o cuerpo inválidos, propiedades no permitidas o regla de negocio incumplida.',
-    '404': 'Registro requerido no encontrado durante la escritura.',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Operación completada.',
-    type: StaffUser,
-  })
-  @Patch('me/password')
-  changePassword(
-    @Body() changePasswordDto: ChangePasswordDto,
-    @GetUser() user: User,
-  ) {
-    return this.usersService.changePassword(changePasswordDto, user);
   }
 }

@@ -54,7 +54,7 @@ export class AuthService {
       where: { storeId_posPinLookup: { storeId, posPinLookup } },
     });
 
-    if (!user || !user.isActive || user.role !== 'CASHIER') {
+    if (!user || !user.isActive) {
       throw new UnauthorizedException('Credenciales inválidas.');
     }
 
