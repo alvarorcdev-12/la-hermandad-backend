@@ -6,7 +6,7 @@ export class OrderStatsDto {
   @IsOptional()
   @ApiPropertyOptional({
     description:
-      'Inicio inclusivo del intervalo de creación; fecha ISO 8601 o fecha y hora.',
+      'Inicio inclusivo del intervalo de creación en Bolivia (AAAA-MM-DD o fecha y hora ISO 8601).',
     nullable: true,
     type: String,
   })
@@ -16,7 +16,7 @@ export class OrderStatsDto {
   @IsOptional()
   @ApiPropertyOptional({
     description:
-      'Fin inclusivo del intervalo de creación; fecha ISO 8601 o fecha y hora.',
+      'Fin inclusivo del intervalo de creación en Bolivia (AAAA-MM-DD o fecha y hora ISO 8601).',
     nullable: true,
     type: String,
   })

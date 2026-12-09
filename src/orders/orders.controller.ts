@@ -98,7 +98,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Consultar estadísticas de pedidos',
     description:
-      'Filtra por createdAt. Sin fechas usa el día actual según la zona horaria del servidor; los extremos se ajustan al inicio y fin del día. orders, sales e items excluyen cancelados. sales suma totales de pedidos, no cobros. Autenticación Bearer JWT. Roles: OWNER.',
+      'Filtra por createdAt. Sin fechas usa el día actual en America/La_Paz. Las fechas seleccionan días completos de Bolivia, incluidos ambos extremos. orders, sales e items excluyen cancelados. sales suma totales de pedidos, no cobros. Autenticación Bearer JWT. Roles: OWNER.',
     operationId: 'orders_getOrderStats',
   })
   @ApiErrors({

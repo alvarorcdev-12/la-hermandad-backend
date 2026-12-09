@@ -22,11 +22,11 @@ import { OrderStatsDto } from './dto/order-stats.dto.js';
 import { UpdateOrderDto } from './dto/update-order.dto.js';
 
 import { DBExceptionHelper } from '../common/helpers/db-exception.helper.js';
+import { orderCreationDateFilter } from './order-creation-date-filter.js';
 import { OrderMapper } from './mappers/order.mapper.js';
 
 import type { Order, Product, User } from '../generated/prisma/client.js';
 import type {
-  DateTimeFilter,
   OrderOrderByWithRelationInput,
   OrderWhereInput,
 } from '../generated/prisma/models.js';
@@ -203,7 +203,7 @@ export class OrdersService {
   async getOrderStats(storeId: string, orderStatsDto: OrderStatsDto) {
     const { startDate, endDate } = orderStatsDto;
 
-    const dateFilter = this.buildDateFilter(startDate, endDate);
+    const dateFilter = orderCreationDateFilter(startDate, endDate);
 
     const where: OrderWhereInput = {
       storeId: storeId,
@@ -773,41 +773,4 @@ export class OrdersService {
     };
   }
 
-  private buildDateFilter(startDate?: string, endDate?: string) {
-    const dateFilter: DateTimeFilter<'Order'> = {};
-
-    if (!startDate && !endDate) {
-      const now = new Date();
-      const startOfDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-      );
-      const endOfDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        23,
-        59,
-        59,
-        999,
-      );
-
-      dateFilter.gte = startOfDay;
-      dateFilter.lte = endOfDay;
-    } else {
-      if (startDate) {
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        dateFilter.gte = start;
-      }
-      if (endDate) {
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        dateFilter.lte = end;
-      }
-    }
-
-    return Object.keys(dateFilter).length > 0 ? { createdAt: dateFilter } : {};
-  }
 }
