@@ -281,6 +281,7 @@ export class OrdersService {
     const { email, phone, note, customerId } = updateOrderDto;
     const order = await this.runTransaction(async (tx) => {
       const currentOrder = await this.getOrder(tx, id, storeId);
+      await this.assertUnpaidOpenOrder(tx, currentOrder);
       const data: Prisma.OrderUncheckedUpdateInput = {
         email, phone, note, customerId,
       };
@@ -288,7 +289,6 @@ export class OrdersService {
         updateOrderDto.discountAmount !== undefined ||
         updateOrderDto.discountReason !== undefined
       ) {
-        await this.assertUnpaidOpenOrder(tx, currentOrder);
         const discount = this.resolveDiscount(updateOrderDto, currentOrder);
         Object.assign(
           data,
@@ -353,12 +353,11 @@ export class OrdersService {
     storeId: string,
   ) {
     const { quantity: newQuantity, restock } = editItemQuantityDto;
-    this.validateQuantity(newQuantity, true);
     const order = await this.runTransaction(async (tx) => {
       const currentOrder = await this.getOrder(tx, id, storeId);
       await this.assertUnpaidOpenOrder(tx, currentOrder);
       const currentItem = await tx.orderItem.findFirst({
-        where: { id: itemId, orderId: id, order: { storeId } },
+        where: { id: itemId, orderId: id, quantity: { gt: 0 }, order: { storeId } },
         include: { product: true },
       });
       if (!currentItem) {
@@ -627,11 +626,11 @@ export class OrdersService {
     return customer;
   }
 
-  private validateQuantity(quantity: number, allowZero = false) {
+  private validateQuantity(quantity: number) {
     // Prisma Int is a PostgreSQL signed 32-bit integer.
     if (
       !Number.isInteger(quantity) ||
-      quantity < (allowZero ? 0 : 1) ||
+      quantity < 1 ||
       quantity > 2147483647
     ) {
       throw new BadRequestException(
@@ -757,6 +756,9 @@ export class OrdersService {
       }
       itemCount += item.quantity;
       subtotalPrice = subtotalPrice.plus(item.totalPrice);
+    }
+    if (itemCount === 0) {
+      throw new BadRequestException('Debe quedar al menos una unidad en el pedido.');
     }
     this.validateQuantity(itemCount);
     this.validateMoney(subtotalPrice);

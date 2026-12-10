@@ -1,22 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { OrderItemDto } from './order-item.dto.js';
-import {
-  IntersectionType,
-  OmitType,
-  PartialType,
-  PickType,
-} from '@nestjs/mapped-types';
+import { OmitType } from '@nestjs/mapped-types';
 import { CreateOrderDto } from './create-order.dto.js';
 
-// Keep the amount optional without letting PartialType skip validation for null.
-export class UpdateOrderDto extends IntersectionType(
-  PartialType(OmitType(CreateOrderDto, ['discountAmount'] as const)),
-  PickType(CreateOrderDto, ['discountAmount'] as const),
-) {
+export class UpdateOrderDto extends OmitType(CreateOrderDto, [
+  'items',
+] as const) {
   @ApiPropertyOptional({
     description:
       'Descuento absoluto, máximo dos decimales, menor que el subtotal. No admite null.',
     minimum: 0,
+    maximum: 9999999999.99,
     type: Number,
   })
   declare discountAmount?: number;
@@ -36,7 +29,7 @@ export class UpdateOrderDto extends IntersectionType(
     format: 'uuid',
     type: String,
   })
-  declare customerId?: string;
+  declare customerId?: string | null;
 
   @ApiPropertyOptional({
     description: 'Correo electrónico.',
@@ -44,23 +37,15 @@ export class UpdateOrderDto extends IntersectionType(
     format: 'email',
     type: String,
   })
-  declare email?: string;
+  declare email?: string | null;
 
   @ApiPropertyOptional({
     description: 'Teléfono en formato internacional.',
     nullable: true,
     type: String,
   })
-  declare phone?: string;
+  declare phone?: string | null;
 
   @ApiPropertyOptional({ description: 'Nota.', nullable: true, type: String })
-  declare note?: string;
-
-  @ApiPropertyOptional({
-    nullable: true,
-    description: 'Artículos del pedido.',
-    minItems: 1,
-    type: () => [OrderItemDto],
-  })
-  declare items?: OrderItemDto[];
+  declare note?: string | null;
 }

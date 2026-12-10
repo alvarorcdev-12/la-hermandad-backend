@@ -153,7 +153,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Actualizar pedidos',
     description:
-      'Actualiza contacto, nota, cliente y descuento. Cambiar descuento o su motivo exige pedido OPEN/PENDING sin pagos. items es aceptado y validado pero ignorado. discountAmount omitido conserva su valor; null se rechaza. Descuento cero limpia el motivo. customerId null desvincula el cliente. Autenticación Bearer JWT. Roles: OWNER, CASHIER, MANAGER.',
+      'Actualiza contacto, nota, cliente y descuento. Toda edición exige pedido OPEN/PENDING sin pagos. Para editar líneas use los endpoints de artículos. discountAmount omitido conserva su valor; null se rechaza. Descuento cero limpia el motivo. customerId null desvincula el cliente. Autenticación Bearer JWT. Roles: OWNER, CASHIER, MANAGER.',
     operationId: 'orders_update',
   })
   @ApiParam({

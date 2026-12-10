@@ -15,6 +15,7 @@ import {
 } from '../generated/prisma/client.js';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import { EditItemQuantityDto } from './dto/edit-item-quantity.dto.js';
 import { UpdateOrderDto } from './dto/update-order.dto.js';
 
 const date = new Date('2026-01-01T00:00:00Z');
@@ -252,15 +253,21 @@ describe('Order discounts', () => {
   });
 
   it('preserves omitted discount fields and only updates the requested note', async () => {
+    current.customerId = 'linked-customer';
     const updated = await service.update(
       current.id,
       { note: 'New note' },
       storeId,
     );
     expect(updated.note).toBe('New note');
+    expect(current.customerId).toBe('linked-customer');
+    expect(updated.totalPrice.toString()).toBe('40');
+    expect(updated.items[0].id).toBe(item.id);
+    await service.update(current.id, { customerId: null }, storeId);
+    expect(current.customerId).toBeNull();
     expect(updated.discountAmount.toString()).toBe('5');
     expect(updated.discountReason).toBe('Promotion');
-    expect(tx.payment.count).not.toHaveBeenCalled();
+    expect(tx.payment.count).toHaveBeenCalled();
     expect(tx.order.update.mock.calls[0][0].data).not.toHaveProperty(
       'totalPrice',
     );
@@ -390,7 +397,7 @@ describe('Order discounts', () => {
     { status: 'CANCELLED', financialStatus: 'VOIDED' },
     { status: 'OPEN', financialStatus: 'PARTIALLY_PAID' },
   ] as const)(
-    'blocks discount changes in $status / $financialStatus but allows notes',
+    'blocks discount changes in $status / $financialStatus and notes',
     async (state) => {
       Object.assign(current, state);
       await expect(
@@ -400,14 +407,45 @@ describe('Order discounts', () => {
         service.update(current.id, { discountReason: null }, storeId),
       ).rejects.toMatchObject({ status: 400 });
       expect(tx.order.update).not.toHaveBeenCalled();
-      const updated = await service.update(
-        current.id,
-        { note: 'Contact customer' },
-        storeId,
-      );
-      expect(updated.note).toBe('Contact customer');
+      await expect(
+        service.update(current.id, { note: 'Contact customer' }, storeId),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(tx.order.update).not.toHaveBeenCalled();
     },
   );
+
+  it('uses the saved price when increasing a line from two to three', async () => {
+    const saved = { ...item, quantity: 2, totalPrice: new Decimal(30) };
+    tx.order.findFirst.mockResolvedValue({ ...result(), orderItems: [saved] });
+    tx.orderItem.findFirst.mockResolvedValue({
+      ...saved,
+      product: { ...product, price: new Decimal(20) },
+    });
+    const updated = await service.editItemQuantity(
+      current.id,
+      item.id,
+      { quantity: 3, restock: true },
+      storeId,
+    );
+    expect(updated.subtotalPrice.toString()).toBe('45');
+    expect(updated.number).toBe(1001);
+    expect(
+      tx.product.updateMany.mock.calls[0][0].data.inventoryQuantity.decrement,
+    ).toBe(1);
+  });
+
+  it('rejects removing the last line before touching inventory', async () => {
+    await expect(
+      service.editItemQuantity(
+        current.id,
+        item.id,
+        { quantity: 0, restock: true },
+        storeId,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(tx.product.update).not.toHaveBeenCalled();
+    expect(tx.orderItem.update).not.toHaveBeenCalled();
+  });
 
   it('blocks discount changes when payments exist even if financial status is pending', async () => {
     payments.push({ amount: new Decimal(1) });
@@ -542,3 +580,29 @@ describe.each([CreateOrderDto, UpdateOrderDto])(
     });
   },
 );
+
+describe('Order edit body validation', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+  it('rejects items in a metadata patch', async () => {
+    await expect(
+      pipe.transform(
+        { items: [{ productId, quantity: 1 }] },
+        { type: 'body', metatype: UpdateOrderDto },
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+  it.each([-1, 1.5, 2147483648, null, '3'])(
+    'rejects invalid final quantity %s',
+    async (quantity) => {
+      await expect(
+        pipe.transform(
+          { quantity },
+          { type: 'body', metatype: EditItemQuantityDto },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+    },
+  );
+});

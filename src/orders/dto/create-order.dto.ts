@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsNumber,
   Min,
+  Max,
   MaxLength,
   ValidateIf,
   IsPhoneNumber,
@@ -25,11 +26,13 @@ export class CreateOrderDto {
         'El descuento debe ser un número finito con máximo dos decimales.',
     },
   )
+  @Max(9999999999.99, { message: 'El descuento supera el máximo permitido.' })
   @Min(0, { message: 'El descuento no puede ser negativo.' })
   @ApiPropertyOptional({
     description:
       'Descuento absoluto, máximo dos decimales, menor que el subtotal. No admite null.',
     minimum: 0,
+    maximum: 9999999999.99,
     type: Number,
   })
   discountAmount?: number;
@@ -56,9 +59,10 @@ export class CreateOrderDto {
     format: 'uuid',
     type: String,
   })
-  customerId?: string;
+  customerId?: string | null;
 
-  @IsEmail()
+  @MaxLength(150, { message: 'El correo no puede superar los 150 caracteres.' })
+  @IsEmail({}, { message: 'El correo electrónico no es válido.' })
   @IsOptional()
   @ApiPropertyOptional({
     description: 'Correo electrónico.',
@@ -66,21 +70,24 @@ export class CreateOrderDto {
     format: 'email',
     type: String,
   })
-  email?: string;
+  email?: string | null;
 
-  @IsPhoneNumber()
+  @MaxLength(50, { message: 'El teléfono no puede superar los 50 caracteres.' })
+  @IsPhoneNumber(undefined, {
+    message: 'El teléfono debe tener formato internacional.',
+  })
   @IsOptional()
   @ApiPropertyOptional({
     description: 'Teléfono en formato internacional.',
     nullable: true,
     type: String,
   })
-  phone?: string;
+  phone?: string | null;
 
   @IsString()
   @IsOptional()
   @ApiPropertyOptional({ description: 'Nota.', nullable: true, type: String })
-  note?: string;
+  note?: string | null;
 
   @IsArray()
   @ArrayMinSize(1)

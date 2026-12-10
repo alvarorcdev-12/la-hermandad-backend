@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsNumber, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsInt, Max, IsOptional, Min } from 'class-validator';
 
 export class EditItemQuantityDto {
-  @IsNumber()
-  @Min(0)
+  @IsInt({ message: 'La cantidad debe ser entera.' })
+  @Max(2147483647, { message: 'La cantidad excede el máximo permitido.' })
+  @Min(0, { message: 'La cantidad mínima es 0.' })
   @ApiProperty({
     description: 'Cantidad de unidades.',
     minimum: 0,

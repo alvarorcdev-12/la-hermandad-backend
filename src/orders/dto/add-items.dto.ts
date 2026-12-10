@@ -1,10 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMinSize, IsArray, IsString } from 'class-validator';
+import { ArrayMinSize, IsArray, IsUUID } from 'class-validator';
 
 export class AddItemsDto {
   @IsArray()
   @ArrayMinSize(1)
-  @IsString({ each: true })
+  @IsUUID('all', {
+    each: true,
+    message: 'Cada producto debe tener un UUID válido.',
+  })
   @ApiProperty({
     description: 'Productos que se agregan con una unidad por entrada.',
     minItems: 1,

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsUUID, Min } from 'class-validator';
+import { IsInt, Max, IsUUID, Min } from 'class-validator';
 
 export class OrderItemDto {
   @IsUUID()
@@ -10,8 +10,9 @@ export class OrderItemDto {
   })
   productId: string;
 
-  @IsNumber()
-  @Min(1)
+  @IsInt({ message: 'La cantidad debe ser entera.' })
+  @Max(2147483647, { message: 'La cantidad excede el máximo permitido.' })
+  @Min(1, { message: 'La cantidad mínima es 1.' })
   @ApiProperty({
     description: 'Cantidad de unidades.',
     minimum: 1,
