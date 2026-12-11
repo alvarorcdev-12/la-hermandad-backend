@@ -25,4 +25,10 @@ export default () => ({
   jwt: {
     secret: process.env.JWT_SECRET,
   },
+  cors: {
+    origins: (process.env.CORS_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  },
 });

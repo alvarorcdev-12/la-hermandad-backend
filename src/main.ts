@@ -10,6 +10,7 @@ async function bootstrap() {
 
   const port = configService.get<number>('port') ?? 3000;
   const apiPrefix = configService.get<string>('api.prefix') ?? 'api';
+  const allowedOrigins = configService.get<string[]>('cors.origins') ?? [];
 
   app.setGlobalPrefix(apiPrefix);
   app.useGlobalPipes(
@@ -18,7 +19,11 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-  app.enableCors();
+  app.enableCors({
+    origin: allowedOrigins,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
 
   setupSwagger(app);
 
