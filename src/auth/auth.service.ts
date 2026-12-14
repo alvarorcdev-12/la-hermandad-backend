@@ -27,13 +27,13 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedException('Credenciales inválidas (email).');
+      throw new UnauthorizedException('Credenciales inválidas.');
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.password!);
 
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Credenciales inválidas (password).');
+      throw new UnauthorizedException('Credenciales inválidas.');
     }
 
     if (!user.isActive) {
