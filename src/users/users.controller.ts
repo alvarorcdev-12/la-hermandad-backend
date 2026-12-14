@@ -192,7 +192,7 @@ export class UsersController {
     return this.usersService.getPosPin(id, storeId);
   }
 
-  @Auth('OWNER')
+  @Auth()
   @ApiOperation({
     summary: 'Generar un PIN POS disponible',
     description:

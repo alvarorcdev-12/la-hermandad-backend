@@ -23,7 +23,7 @@ import { PosPinService } from '../users/pos-pin/pos-pin.service.js';
         }
         return {
           secret: jwtSecret,
-          signOptions: { expiresIn: '24h' },
+          signOptions: { expiresIn: '1h' },
         };
       },
     }),

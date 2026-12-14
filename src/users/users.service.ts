@@ -248,7 +248,7 @@ export class UsersService {
     > = {};
 
     if (posPin !== undefined) {
-      if (typeof posPin !== 'string' || !POS_PIN_PATTERN.test(posPin)) {
+      if (!POS_PIN_PATTERN.test(posPin)) {
         throw new BadRequestException(POS_PIN_MESSAGE);
       }
       const currentUser = await this.prismaService.user.findFirst({
@@ -338,25 +338,9 @@ export class UsersService {
   }
 
   async updateProfile(updateUserDto: UpdateUserDto, user: User) {
-    const { firstName, lastName, email, phone } = updateUserDto;
+    const { role: _, ...updateData } = updateUserDto;
 
-    try {
-      const updateProfile = await this.prismaService.user.update({
-        where: {
-          id: user.id,
-        },
-        data: {
-          firstName,
-          lastName,
-          email,
-          phone,
-        },
-      });
-
-      return UserMapper.toEntity(updateProfile);
-    } catch (error) {
-      DBExceptionHelper.handle(error);
-    }
+    return await this.update(user.id, updateData, user.storeId);
   }
 
   async changePassword(changePasswordDto: ChangePasswordDto, user: User) {

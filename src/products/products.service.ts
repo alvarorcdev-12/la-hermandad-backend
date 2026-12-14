@@ -79,10 +79,7 @@ export class ProductsService {
 
     if (category) {
       where.category = {
-        name: {
-          equals: category,
-          mode: 'insensitive',
-        },
+        id: category,
       };
     }
 
